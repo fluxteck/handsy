@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import toast from "react-hot-toast";
+import { useEnquiry } from "@commercekitsdk/react";
+import { useCustomerSession } from "@/lib/useCustomerSession";
 import {
   Award,
   Boxes,
@@ -25,14 +27,15 @@ import {
 import { Call, CallTime } from "@/lib/icon";
 import { cn } from "@/lib/utils";
 
-export interface CallbackRequestPayload {
-  name: string;
-  phone: string;
-}
-
-export interface BulkRequestPayload extends CallbackRequestPayload {
-  quantity: string;
-}
+/**
+ * Enquiry `type` values these dialogs write.
+ *
+ * `type` is free text on the server (64 chars, no enum) and the admin's filter
+ * is built from a `group by type`, so a new value shows up in the Enquiries
+ * queue on its own — no server, SDK or admin change to add one here.
+ */
+const CALLBACK_ENQUIRY = "callback";
+const BULK_QUOTE_ENQUIRY = "bulk-quote";
 
 type ContactDialogField = {
   id: string;
@@ -70,18 +73,36 @@ const trustIndicators: { id: string; icon: typeof Zap; label: string }[] = [
 const ContactRequestForm = ({
   extraField,
   submitLabel,
+  isSubmitting,
   onSubmit,
 }: {
   extraField?: ContactDialogField;
   submitLabel: string;
-  onSubmit: (values: Record<string, string>) => void;
+  /** Owned by the caller's `useEnquiry`, so the button reflects the real
+   *  request rather than a local flag that flipped back instantly. */
+  isSubmitting: boolean;
+  /** Resolves true when the enquiry was stored; the dialog stays open on
+   *  false so the visitor can correct and retry. */
+  onSubmit: (values: Record<string, string>) => Promise<boolean>;
 }) => {
-  const [name, setName] = useState("");
+  const { session, isAuthenticated } = useCustomerSession();
   const [phone, setPhone] = useState("");
   const [extraValue, setExtraValue] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  /* Name and email are prefilled for a signed-in visitor, so they don't retype
+     what we already know. Derived rather than copied into state by an effect:
+     `null` means "not touched yet", so a session that resolves after mount
+     fills the field, and the moment they type, their value wins for good. An
+     effect would have to race the session against their keystrokes. */
+  const [nameInput, setNameInput] = useState<string | null>(null);
+  const [emailInput, setEmailInput] = useState<string | null>(null);
+  const known = isAuthenticated ? session : null;
+  const name = nameInput ?? known?.name ?? "";
+  const email = emailInput ?? known?.email ?? "";
+  const setName = setNameInput;
+  const setEmail = setEmailInput;
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!/^[a-zA-Z\s]{2,}$/.test(name.trim())) {
       toast.error("Please enter your full name");
@@ -96,13 +117,12 @@ const ContactRequestForm = ({
       return;
     }
 
-    setIsSubmitting(true);
-    onSubmit({
+    await onSubmit({
       name: name.trim(),
+      email: email.trim(),
       phone: phone.trim(),
       ...(extraField ? { [extraField.id]: extraValue } : {}),
     });
-    setIsSubmitting(false);
   };
 
   return (
@@ -115,6 +135,21 @@ const ContactRequestForm = ({
           onChange={(e) => setName(e.target.value)}
           placeholder="Your name"
           autoComplete="name"
+          required
+        />
+      </div>
+      {/* Required by the enquiries endpoint, which validates it and rejects the
+          submission otherwise — and it is the only way to reply if the phone
+          number turns out to be wrong. */}
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor="contact-email">Email address</Label>
+        <Input
+          id="contact-email"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@example.com"
+          autoComplete="email"
           required
         />
       </div>
@@ -158,22 +193,72 @@ const ContactRequestForm = ({
   );
 };
 
+/**
+ * A request dialog that stores what it collects.
+ *
+ * Submission goes through `useEnquiry` — the same SDK hook the contact,
+ * wholesale and vendor forms use — so these land in the `enquiries` table and
+ * show up in the admin's Enquiries queue alongside everything else. Previously
+ * both dialogs called an *optional* `onRequest*` prop that the product page
+ * never passed, so every name and phone number was discarded while the visitor
+ * was told "we'll call you back shortly".
+ */
 const ContactDialog = ({
   trigger,
   title,
   description,
   extraField,
   submitLabel,
-  onSubmit,
+  enquiryType,
+  subject,
+  successMessage,
+  productTitle,
+  productSlug,
 }: {
   trigger: ReactNode;
   title: string;
   description: string;
   extraField?: ContactDialogField;
   submitLabel: string;
-  onSubmit: (values: Record<string, string>) => void;
+  enquiryType: string;
+  /** Shown as the enquiry's subject line in the admin queue. */
+  subject: string;
+  successMessage: string;
+  productTitle?: string;
+  productSlug?: string;
 }) => {
   const [open, setOpen] = useState(false);
+  const { submit, isSubmitting } = useEnquiry(enquiryType);
+
+  const handleSubmit = async (values: Record<string, string>): Promise<boolean> => {
+    const { name, email, phone, ...extras } = values;
+    const result = await submit({
+      name,
+      email,
+      phone,
+      subject,
+      /* `message` is what the admin queue previews, so it has to carry the
+         request in words — these dialogs have no free-text box of their own. */
+      message: productTitle
+        ? `${subject} for "${productTitle}".`
+        : `${subject} from the product page.`,
+      fields: {
+        ...extras,
+        /* Which product they were looking at. A callback request is far less
+           useful without it, and the page already knows. */
+        ...(productTitle ? { product: productTitle } : {}),
+        ...(productSlug ? { productSlug } : {}),
+      },
+    });
+
+    if (!result.ok) {
+      toast.error(result.error.message || "We couldn't send that request. Please try again.");
+      return false;
+    }
+    toast.success(successMessage);
+    setOpen(false);
+    return true;
+  };
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -186,10 +271,8 @@ const ContactDialog = ({
         <ContactRequestForm
           extraField={extraField}
           submitLabel={submitLabel}
-          onSubmit={(values) => {
-            onSubmit(values);
-            setOpen(false);
-          }}
+          isSubmitting={isSubmitting}
+          onSubmit={handleSubmit}
         />
       </DialogContent>
     </Dialog>
@@ -203,10 +286,10 @@ export interface NeedHelpPropsType {
   whatsappNumber?: string;
   /** Prefilled WhatsApp message. */
   whatsappMessage?: string;
-  /** Called after a visitor submits the callback request form. */
-  onRequestCallback?: (payload: CallbackRequestPayload) => void;
-  /** Called after a visitor submits a bulk-quote request. */
-  onRequestBulkQuote?: (payload: BulkRequestPayload) => void;
+  /** Product the visitor is looking at, recorded on the enquiry so a callback
+   *  or quote request says what it is about. */
+  productTitle?: string;
+  productSlug?: string;
   expertName?: string;
   /** Manual override; omit to derive live from the current time (Online 10 AM–6 PM IST, Offline otherwise). */
   isExpertOnline?: boolean;
@@ -220,8 +303,8 @@ const NeedHelp = ({
   phoneNumber = "+91 9205028025",
   whatsappNumber,
   whatsappMessage = "Hi! I'd like some help choosing the right product.",
-  onRequestCallback,
-  onRequestBulkQuote,
+  productTitle,
+  productSlug,
   expertName = "Product Expert",
   isExpertOnline,
   responseTime = "Usually responds within 5 minutes",
@@ -317,10 +400,11 @@ const NeedHelp = ({
             placeholder: "e.g. 50",
           }}
           submitLabel="Request Quote"
-          onSubmit={(values) => {
-            onRequestBulkQuote?.(values as unknown as BulkRequestPayload);
-            toast.success("Thanks! We'll send your bulk quote shortly.");
-          }}
+          enquiryType={BULK_QUOTE_ENQUIRY}
+          subject="Bulk quote request"
+          successMessage="Thanks! We'll send your bulk quote shortly."
+          productTitle={productTitle}
+          productSlug={productSlug}
           trigger={
             <button
               type="button"
@@ -352,10 +436,11 @@ const NeedHelp = ({
           title="Request a Callback"
           description={`Share your details and a ${expertName.toLowerCase()} will call you back shortly.`}
           submitLabel="Request Callback"
-          onSubmit={(values) => {
-            onRequestCallback?.(values as unknown as CallbackRequestPayload);
-            toast.success("Thanks! Our team will call you back shortly.");
-          }}
+          enquiryType={CALLBACK_ENQUIRY}
+          subject="Callback request"
+          successMessage="Thanks! Our team will call you back shortly."
+          productTitle={productTitle}
+          productSlug={productSlug}
           trigger={
             <button
               type="button"
