@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [master]
+    branches: [main, master] # master until the rename to main is done everywhere
   pull_request:
 
 concurrency:
