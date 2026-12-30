@@ -94,7 +94,11 @@ export async function POST(req: Request): Promise<NextResponse> {
       unknown.push(path);
       continue;
     }
-    revalidatePath(path);
+    // "/" means every page: the API server (@commercekitsdk/server) sends just
+    // that after any catalogue write, since it can't know which product,
+    // category or collection pages a change shows up on. As a layout it
+    // refreshes everything under the root layout; as a page, only the home page.
+    revalidatePath(path, path === "/" ? "layout" : "page");
     revalidated.push(path);
   }
 
