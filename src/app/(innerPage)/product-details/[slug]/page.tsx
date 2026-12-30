@@ -127,7 +127,11 @@ const ProductDetails = async ({ params }: { params: Promise<RouteParams> }) => {
                 offers={[]}
               />
             </div>
-            <NeedHelp className="order-4 min-w-0 mt-7.5 lg:self-stretch" />
+            <NeedHelp
+              className="order-4 min-w-0 mt-7.5 lg:self-stretch"
+              productTitle={product.title}
+              productSlug={product.slug}
+            />
           </div>
         </div>
       </div>
