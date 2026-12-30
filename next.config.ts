@@ -103,6 +103,14 @@ const nextConfig: NextConfig = {
         port: "",
         pathname: "/**",
       },
+      // The shop's own image storage on the VPS (server MEDIA_PUBLIC_URL).
+      // Keep in sync with ALLOWED_HOSTS in src/lib/images.ts.
+      {
+        protocol: "https",
+        hostname: "media.handsymarket.com",
+        port: "",
+        pathname: "/**",
+      },
       // Supabase Storage, when the server serves media via
       // @commercekitsdk/media-supabase. Keep this list in sync with
       // ALLOWED_HOSTS in src/lib/images.ts.

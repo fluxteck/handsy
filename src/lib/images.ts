@@ -13,6 +13,8 @@
 const ALLOWED_HOSTS = [
   "res.cloudinary.com",
   "i.dummyjson.com",
+  // The shop's own image storage on the VPS (server MEDIA_PUBLIC_URL).
+  "media.handsymarket.com",
   // Supabase Storage, when the server uses @commercekitsdk/media-supabase.
   // Matched by suffix so any project subdomain passes.
   ".supabase.co",
