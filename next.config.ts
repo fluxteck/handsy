@@ -15,14 +15,18 @@ import bundleAnalyzer from '@next/bundle-analyzer';
  * deploy with a missing `routes-manifest-deterministic.json`, *after* a
  * successful build.
  *
- * The packages now come from npm, so this is dormant; the guard keeps local
- * symlink debugging available without breaking deploys.
+ * The same happens in the VPS Docker build (project at `/app`, so `../..` is
+ * `/`). The packages come from npm, so it is opt-in: set SDK_SYMLINKS=1 only
+ * while debugging against a symlinked SDK checkout.
  */
 const workspaceRoot = path.resolve(__dirname, "../..");
-const tracingRoot = process.env.VERCEL ? {} : { outputFileTracingRoot: workspaceRoot };
+const tracingRoot = process.env.SDK_SYMLINKS === "1" ? { outputFileTracingRoot: workspaceRoot } : {};
 
 const nextConfig: NextConfig = {
   ...tracingRoot,
+  // A self-contained server for the VPS Docker image (Dockerfile). Vercel
+  // ignores it and keeps its own output.
+  output: "standalone",
   // The trade programme page moved; permanent so search engines carry the old
   // URL's ranking across and existing links keep working.
   async redirects() {
