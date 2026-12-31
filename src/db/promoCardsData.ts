@@ -14,7 +14,7 @@ export type PromoCardGroupType = {
     slides: PromoCardSlideType[];
 };
 
-const BANNER_BASE = "https://kferltyiqptruiingvpk.supabase.co/storage/v1/object/public/media/Website";
+// Images live on the shop's own media storage (media.handsymarket.com).
 
 export const promoCardsData: PromoCardGroupType[] = [
     {
@@ -22,8 +22,8 @@ export const promoCardsData: PromoCardGroupType[] = [
         slides: [
             {
                 id: 1,
-                image: `${BANNER_BASE}/B4d.webp`,
-                mobileImage: `${BANNER_BASE}/B4m.webp`,
+                image: "https://media.handsymarket.com/banners/2026/12/644d4ff377ad/full.webp",
+                mobileImage: "https://media.handsymarket.com/banners/2026/12/ee87c0f200a1/full.webp",
                 title: "Business gets the VIP treatment — exclusive perks for trade partners",
                 subtitle: "Interior designers, architects, and builders.",
                 buttonText: "Explore Trade Benefits",
@@ -36,8 +36,8 @@ export const promoCardsData: PromoCardGroupType[] = [
         slides: [
             {
                 id: 1,
-                image: `${BANNER_BASE}/B5d.webp`,
-                mobileImage: `${BANNER_BASE}/B5m.webp`,
+                image: "https://media.handsymarket.com/banners/2026/12/50bc40f18c03/full.webp",
+                mobileImage: "https://media.handsymarket.com/banners/2026/12/da30aab2c449/full.webp",
                 title: "Buying in bulk? Décor, lighting and furniture in volume",
                 subtitle: "Get a quote for bulk orders and gifting.",
                 buttonText: "Get a Quote",

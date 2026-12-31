@@ -13,12 +13,12 @@ export type PromoBentoCardType = PromoCardSlideType & {
     imagePosition?: string;
 };
 
-const PRODUCT_MEDIA = "https://kferltyiqptruiingvpk.supabase.co/storage/v1/object/public/media/products";
+// Images live on the shop's own media storage (media.handsymarket.com).
 
 export const promoBentoData: PromoBentoCardType[] = [
     {
         id: 1,
-        image: `${PRODUCT_MEDIA}/1790221287291-cd6l4xuzxr.webp`,
+        image: "https://media.handsymarket.com/products/2026/12/f5eb88d58052/full.webp",
         subtitle: "Lighting",
         title: "Light That Sets the Mood",
         buttonText: "Shop Lighting",
@@ -27,7 +27,7 @@ export const promoBentoData: PromoBentoCardType[] = [
     },
     {
         id: 2,
-        image: `${PRODUCT_MEDIA}/1790338054471-cu8c3i2mxm.webp`,
+        image: "https://media.handsymarket.com/products/2026/12/bca101325385/full.webp",
         subtitle: "Kitchen & Dining",
         title: "Hand-Carved Acacia for Your Table",
         buttonText: "Shop Kitchen & Dining",
@@ -36,7 +36,7 @@ export const promoBentoData: PromoBentoCardType[] = [
     },
     {
         id: 3,
-        image: `${PRODUCT_MEDIA}/1790412418368-en3jb7b3o0.png`,
+        image: "https://media.handsymarket.com/products/2026/12/f4541f788e6e/full.png",
         subtitle: "Furniture",
         title: "Statement Pieces, Made to Last",
         buttonText: "Shop Furniture",
